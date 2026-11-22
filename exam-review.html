@@ -158,7 +158,7 @@ function btnsCount(r, styleFn){
 function renderDesktop({ rows, tasks, n }){
   const occ = rows.map(() => new Array(n).fill(false));
   const at = (g, c, span = 1, cspan = 1) => `grid-row:${g} / span ${span};grid-column:${c} / span ${cspan}`;
-  let h = `<div class="scroller"><div class="table" style="grid-template-columns:110px minmax(200px,1fr) repeat(${n},minmax(78px,auto))">`;
+  let h = `<div class="scroller"><div class="table" style="grid-template-columns:110px minmax(160px,max-content) repeat(${n},minmax(78px,auto))">`;
   h += `<div class="cell hd" style="${at(1, 1)}">科目</div><div class="cell hd" style="${at(1, 2)}">內容</div>`;
   for (let c = 0; c < n; c++) h += `<div class="cell hd" style="${at(1, c + 3)}">${esc(data.headers[c] || "")}</div>`;
   for (let i = 0; i < rows.length;) {
