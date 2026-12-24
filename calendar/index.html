@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#fafaf8">
 <meta name="color-scheme" content="only light">
 <style>
-:root{color-scheme:only light;--bg:#fafaf8;--fg:#151515;--sub:#9a9a9a;--line:#ececec;--soft:#f5f5f4;--red:#c4584a}
+:root{color-scheme:only light;--bg:#fafaf8;--fg:#151515;--sub:#9a9a9a;--shape:#c6c5c1;--line:#ececec;--soft:#f5f5f4;--red:#c4584a}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 "Work Sans",-apple-system,"Noto Sans TC",sans-serif;max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 90px)}
 button,input{font:inherit;color:inherit;background:none;border:0}
@@ -29,6 +29,7 @@ header button{font-size:20px;padding:4px 10px}
 .day.sun span,.wd.sun{color:var(--red)}
 .day.today span{background:var(--fg);color:var(--bg);border-radius:9px;padding:0 6px}
 .day.sel{background:var(--soft)}
+.day.today,.day.sel{--shape:#4a4a47}
 .year{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 14px}
 .mini h2{font-size:12px;font-weight:500;margin-bottom:6px}
 .mini .grid{gap:3px 1px}
@@ -106,13 +107,13 @@ function shape(list){
   if(!list?.length)return '<svg viewBox="-20 -20 40 40"><circle r="2.2" fill="var(--line)"/></svg>';
   const n=Math.min(list.length,8),timed=list.filter(e=>!e.a);
   const hours=timed.reduce((t,e)=>t+Math.min((e.e-e.s)/36e5,24),0);
-  const size=11+Math.min(hours,10)*.55;
+  const size=10+Math.min(hours,10)*.45;
   const amp=n<2?0:n===2?.2:n===3?.16:n===4?.12:.13;
   const spin=n===2?-.6:-Math.PI/2;
   let p='';
   for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=size*(1+amp*Math.cos(n*a))/(1+amp*.5);
     p+=(i?'L':'M')+(r*Math.cos(a+spin)).toFixed(2)+' '+(r*Math.sin(a+spin)).toFixed(2);}
-  const fill='var(--fg)';
+  const fill='var(--shape,#c6c5c1)';
   const ring=list.some(e=>e.a)?`<circle r="${size+4}" fill="none" stroke="${fill}" stroke-width="1"/>`:'';
   return `<svg viewBox="-20 -20 40 40">${ring}<path d="${p}Z" fill="${fill}"/></svg>`;
 }
