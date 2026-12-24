@@ -1,0 +1,8 @@
+const C='nagi-v1',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
+self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
+// 只快取本站檔案（網路優先），日曆資料不經過這裡
+self.addEventListener('fetch',e=>{
+  if(new URL(e.request.url).origin!==location.origin)return;
+  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const x=r.clone();caches.open(C).then(c=>c.put(e.request,x))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})));
+});

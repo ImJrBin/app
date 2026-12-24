@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>凪 nagi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="凪">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg:#fff;--fg:#151515;--sub:#9a9a9a;--line:#ececec;--soft:#f5f5f4;--red:#c4584a}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--sub:#777;--line:#262626;--soft:#1b1b1b;--red:#e07b6c}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 "Work Sans",-apple-system,"Noto Sans TC",sans-serif;max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 90px)}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px}
+h1{font-size:34px;font-weight:300;letter-spacing:-.02em}
+h1 small{font-size:13px;color:var(--sub);margin-left:8px}
+header button{font-size:20px;padding:4px 10px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.wd{font-size:10px;color:var(--sub);text-align:center;letter-spacing:.1em;padding-bottom:8px}
+.day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 9px;border-radius:14px}
+.day span{font-size:12px}
+.day svg{width:26px;height:26px;overflow:visible}
+.day.off{opacity:.22}
+.day.sun span,.wd.sun{color:var(--red)}
+.day.today span{background:var(--fg);color:var(--bg);border-radius:9px;padding:0 6px}
+.day.sel{background:var(--soft)}
+.year{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 14px}
+.mini h2{font-size:12px;font-weight:500;margin-bottom:6px}
+.mini .grid{gap:3px 1px}
+.mini svg{width:100%;aspect-ratio:1;overflow:visible}
+#panel{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ph a{color:var(--fg);text-decoration:none;font-size:22px;padding:0 8px}
+.allday{display:block;background:var(--soft);border-radius:10px;padding:6px 10px;margin-bottom:5px}
+.tl{position:relative;margin-top:8px}
+.hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-size:10px;color:var(--sub)}
+.ev{position:absolute;overflow:hidden;background:var(--soft);border-left:3px solid;border-radius:8px;padding:2px 8px;font-size:12px;line-height:1.35}
+.ev small,.row small{color:var(--sub);display:block}
+.row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row i{width:3px;border-radius:2px;flex:none}
+.row b{font-weight:500}
+.muted{color:var(--sub)}
+h3{font-size:11px;color:var(--sub);font-weight:500;margin:20px 0 2px;letter-spacing:.1em}
+nav{position:fixed;left:50%;translate:-50%;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:2px;background:var(--fg);color:var(--bg);border-radius:30px;padding:5px;white-space:nowrap}
+nav button{padding:8px 16px;border-radius:24px}
+nav button.on{background:var(--bg);color:var(--fg)}
+#status{font-size:11px;color:var(--sub);text-align:center;margin-top:16px}
+.set label{display:block;margin:14px 0 4px;color:var(--sub);font-size:12px}
+.set input[type=url],.set input[type=password]{width:100%;background:var(--soft);border-radius:10px;padding:10px}
+.set .chk{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:14px;margin:8px 0}
+.set .btn{background:var(--fg);color:var(--bg);border-radius:20px;padding:9px 20px;margin:16px 8px 0 0}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div><button id="prev" aria-label="上一頁">‹</button><button id="now">今</button><button id="next" aria-label="下一頁">›</button></div></header>
+<main id="main"></main>
+<div id="status"></div>
+<nav><button data-v="month">月</button><button data-v="list">清單</button><button data-v="year">年</button><button data-v="set">設定</button></nav>
+<script>
+const $=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const WD='日一二三四五六';
+
+let cfg=load('nagi.cfg',{url:'',key:'',monday:false,color:false,over:{}});
+let view='month',cursor=new Date(),sel=ymd(new Date()),data={cals:[],events:[]},byDay={},status='';
+
+function demo(){
+  const cals=[{id:'me',name:'範例：個人',color:'#4f6d8f',shown:true},{id:'fam',name:'範例：家庭',color:'#b0745a',shown:true}];
+  const events=[],y=cursor.getFullYear(),names=['晨跑','專案會議','接小孩','看牙','家庭晚餐','鋼琴練習','貓咪打預防針'];
+  for(let d=new Date(y,0,1),i=0;d.getFullYear()===y;d=addDays(d,1),i++){
+    const n=[0,1,0,2,1,3,0,1,4,0,2,5,1,0,6,2,8][(i*7+d.getMonth())%17];
+    for(let k=0;k<n;k++){const s=new Date(d).setHours(8+k*1.6|0,k%2*30);
+      events.push({c:k%3?'fam':'me',t:names[(i+k)%names.length],a:false,s,e:s+(1+k%2)*36e5*.75});}
+  }
+  return{cals,events};
+}
+const isShown=c=>cfg.over[c.id]??c.shown;
+function index(){
+  byDay={};const ok=new Set(data.cals.filter(isShown).map(c=>c.id));
+  const color=Object.fromEntries(data.cals.map(c=>[c.id,c.color]));
+  for(const ev of data.events){
+    if(!ok.has(ev.c))continue;
+    const first=ev.a?parse(ev.s):new Date(ev.s);
+    const last=ev.a?addDays(parse(ev.e),-1):new Date(Math.max(ev.s,ev.e-1));
+    for(let d=addDays(first,0);d<=last;d=addDays(d,1))
+      (byDay[ymd(d)]??=[]).push({...ev,color:color[ev.c]});
+  }
+  for(const k in byDay)byDay[k].sort((a,b)=>b.a-a.a||(a.s>b.s?1:-1));
+}
+
+// 形狀規則：0 件小點、1 件圓、2 件橢圓卵石、3 件以上角數＝件數（最多 8）
+// 時數越長越大；含全天事項多一圈外框
+function shape(list){
+  if(!list?.length)return '<svg viewBox="-20 -20 40 40"><circle r="2.2" fill="var(--line)"/></svg>';
+  const n=Math.min(list.length,8),timed=list.filter(e=>!e.a);
+  const hours=timed.reduce((t,e)=>t+Math.min((e.e-e.s)/36e5,24),0);
+  const size=11+Math.min(hours,10)*.55;
+  const amp=n<2?0:n===2?.2:n===3?.16:n===4?.12:.13;
+  const spin=n===2?-.6:-Math.PI/2;
+  let p='';
+  for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=size*(1+amp*Math.cos(n*a))/(1+amp*.5);
+    p+=(i?'L':'M')+(r*Math.cos(a+spin)).toFixed(2)+' '+(r*Math.sin(a+spin)).toFixed(2);}
+  let fill='var(--fg)';
+  if(cfg.color){const count={};list.forEach(e=>count[e.color]=(count[e.color]||0)+1);
+    fill=esc(Object.keys(count).sort((a,b)=>count[b]-count[a])[0]);}
+  const ring=list.some(e=>e.a)?`<circle r="${size+4}" fill="none" stroke="${fill}" stroke-width="1"/>`:'';
+  return `<svg viewBox="-20 -20 40 40">${ring}<path d="${p}Z" fill="${fill}"/></svg>`;
+}
+function cells(y,m){
+  const first=new Date(y,m,1),off=(first.getDay()-(cfg.monday?1:0)+7)%7;
+  const total=Math.ceil((off+new Date(y,m+1,0).getDate())/7)*7;
+  return Array.from({length:total},(_,i)=>addDays(first,i-off));
+}
+function month(){
+  const y=cursor.getFullYear(),m=cursor.getMonth(),t=ymd(new Date());
+  const heads=[...Array(7)].map((_,i)=>(i+(cfg.monday?1:0))%7);
+  return '<div class="grid">'+heads.map(w=>`<div class="wd${w?'':' sun'}">${WD[w]}</div>`).join('')+
+    cells(y,m).map(d=>{const k=ymd(d),c=['day',d.getMonth()!==m&&'off',!d.getDay()&&'sun',k===t&&'today',k===sel&&'sel'].filter(Boolean).join(' ');
+      return `<button class="${c}" data-d="${k}" aria-label="${k}，${byDay[k]?.length||0} 件"><span>${d.getDate()}</span>${shape(byDay[k])}</button>`}).join('')+
+    '</div><div id="panel">'+panel()+'</div>';
+}
+function panel(){
+  const d=parse(sel),list=byDay[sel]||[],start=+d,end=+addDays(d,1);
+  const nx=ymd(addDays(d,1)).replace(/-/g,'');
+  let h=`<div class="ph"><b>${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</b><a target="_blank" rel="noopener" aria-label="到 Google 日曆新增" href="https://calendar.google.com/calendar/render?action=TEMPLATE&dates=${sel.replace(/-/g,'')}/${nx}">＋</a></div>`;
+  if(!list.length)return h+'<p class="muted">沒有安排，留白的一天。</p>';
+  h+=list.filter(e=>e.a).map(e=>`<span class="allday">${esc(e.t)}</span>`).join('');
+  const timed=list.filter(e=>!e.a).map(e=>{const s=(Math.max(e.s,start)-start)/6e4,z=(Math.min(e.e,end)-start)/6e4;return{...e,m:s,z:Math.max(z,s+35)}});
+  if(!timed.length)return h;
+  // 重疊事項分欄
+  let group=[],lanes=[],gEnd=0;const flush=()=>{group.forEach(e=>e.n=lanes.length);group=[];lanes=[]};
+  for(const e of timed){if(e.m>=gEnd)flush();let i=lanes.findIndex(x=>x<=e.m);if(i<0)i=lanes.length;lanes[i]=e.z;e.i=i;group.push(e);gEnd=Math.max(gEnd,e.z)}
+  flush();
+  const h0=Math.floor(Math.min(...timed.map(e=>e.m))/60),h1=Math.ceil(Math.max(...timed.map(e=>e.z))/60),px=.8;
+  h+=`<div class="tl" style="height:${(h1-h0)*60*px+14}px">`;
+  for(let x=h0;x<=h1;x++)h+=`<div class="hr" style="top:${(x-h0)*60*px}px">${x}</div>`;
+  h+=timed.map(e=>`<div class="ev" style="top:${(e.m-h0*60)*px+1}px;height:${(e.z-e.m)*px-2}px;left:calc(24px + (100% - 24px)*${e.i/e.n});width:calc((100% - 24px)*${1/e.n} - 3px);border-color:${esc(e.color)}">${esc(e.t)}<small>${hm(e.s)}–${hm(e.e)} ${esc(e.l)}</small></div>`).join('');
+  return h+'</div>';
+}
+function listView(){
+  const y=cursor.getFullYear(),m=cursor.getMonth();let h='';
+  for(let d=new Date(y,m,1);d.getMonth()===m;d=addDays(d,1)){
+    const l=byDay[ymd(d)];if(!l)continue;
+    h+=`<h3>${m+1}/${d.getDate()}（${WD[d.getDay()]}）</h3>`+l.map(e=>`<div class="row"><i style="background:${esc(e.color)}"></i><div><b>${esc(e.t)}</b><small>${e.a?'全天':hm(e.s)+'–'+hm(e.e)} ${esc(e.l)}</small></div></div>`).join('');
+  }
+  return h||'<p class="muted">這個月沒有安排。</p>';
+}
+function year(){
+  const y=cursor.getFullYear();
+  return '<div class="year">'+[...Array(12)].map((_,m)=>`<div class="mini" data-m="${m}"><h2>${m+1}月</h2><div class="grid">`+
+    cells(y,m).map(d=>d.getMonth()===m?shape(byDay[ymd(d)]):'<i></i>').join('')+'</div></div>').join('')+'</div>';
+}
+function settings(){
+  return `<div class="set"><label>Apps Script 網址（/exec 結尾）</label><input type="url" id="url" value="${esc(cfg.url)}">
+  <label>金鑰</label><input type="password" id="key" value="${esc(cfg.key)}">
+  <label class="chk"><input type="checkbox" id="monday" ${cfg.monday?'checked':''}>週一開始</label>
+  <label class="chk"><input type="checkbox" id="color" ${cfg.color?'checked':''}>形狀用日曆顏色</label>
+  <label>顯示的日曆（預設跟隨 Google 日曆勾選）</label>${data.cals.map((c,i)=>`<label class="chk"><input type="checkbox" data-cal="${i}" ${isShown(c)?'checked':''}>${esc(c.name)}</label>`).join('')}
+  <button class="btn" id="apply">儲存並同步</button><button class="btn" id="follow">恢復跟隨 Google</button></div>`;
+}
+function render(){
+  index();
+  const y=cursor.getFullYear(),m=cursor.getMonth();
+  $('#title').innerHTML=view==='year'?y:view==='set'?'設定':`${m+1}月<small>${y}</small>`;
+  $('#main').innerHTML={month,list:listView,year,set:settings}[view]();
+  $('#status').textContent=cfg.url?status:'目前是範例資料，到「設定」連接 Google 日曆';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+}
+let seq=0;
+async function sync(){
+  const y=cursor.getFullYear(),mine=++seq;
+  if(!cfg.url){data=demo();return render()}
+  const cached=load('nagi.'+y,null);data=cached||{cals:data.cals,events:[]};
+  status='同步中…';render();
+  try{
+    const u=new URL(cfg.url);
+    u.search=new URLSearchParams({key:cfg.key,from:new Date(y,0,1).toISOString(),to:new Date(y+1,0,1).toISOString()});
+    const j=await(await fetch(u,{cache:'no-store'})).json();
+    if(j.error)throw new Error(j.error);
+    if(mine!==seq)return;
+    data=j;save('nagi.'+y,j);status='已同步 '+hm(Date.now());
+  }catch(e){if(mine!==seq)return;status='同步失敗（'+e.message+'），顯示上次資料'}
+  if(view==='set')$('#status').textContent=status,render();else render();
+}
+function go(n){
+  const y=cursor.getFullYear();
+  cursor=view==='year'?new Date(y+n,cursor.getMonth(),1):new Date(y,cursor.getMonth()+n,1);
+  sel=ymd(cursor);
+  cursor.getFullYear()===y?render():sync();
+}
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+$('#now').onclick=()=>{cursor=new Date();sel=ymd(cursor);if(view==='set')view='month';sync()};
+document.querySelector('nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;render();scrollTo(0,0)}};
+$('#main').onclick=e=>{
+  const d=e.target.closest('[data-d]'),m=e.target.closest('[data-m]');
+  if(d){const x=parse(d.dataset.d),other=x.getMonth()!==cursor.getMonth(),y=cursor.getFullYear();sel=d.dataset.d;
+    if(other)cursor=new Date(x.getFullYear(),x.getMonth(),1);
+    cursor.getFullYear()===y?render():sync()}
+  else if(m){cursor=new Date(cursor.getFullYear(),+m.dataset.m,1);sel=ymd(cursor);view='month';render();scrollTo(0,0)}
+  else if(e.target.id==='apply'){
+    const url=$('#url').value.trim();
+    if(url&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return alert('網址應為 https://script.google.com/…/exec');
+    cfg={...cfg,url,key:$('#key').value.trim(),monday:$('#monday').checked,color:$('#color').checked};
+    save('nagi.cfg',cfg);view='month';sync()}
+  else if(e.target.id==='follow'){cfg.over={};save('nagi.cfg',cfg);sync()}
+};
+$('#main').onchange=e=>{const i=e.target.dataset.cal;if(i!==undefined){cfg.over[data.cals[i].id]=e.target.checked;save('nagi.cfg',cfg)}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view!=='set')sync()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+sync();
+</script>
+</body>
+</html>
