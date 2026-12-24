@@ -30,10 +30,14 @@ header button{font-size:20px;padding:4px 10px}
 .day.today span{background:var(--fg);color:var(--bg);border-radius:9px;padding:0 6px}
 .day.sel{background:var(--soft)}
 .day.today,.day.sel{--shape:#4a4a47}
-.year{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 14px}
+.year{display:grid;grid-template-columns:repeat(2,1fr);gap:24px 18px}
 .mini h2{font-size:12px;font-weight:500;margin-bottom:6px}
 .mini .grid{gap:3px 1px}
-.mini svg{width:100%;aspect-ratio:1;overflow:visible}
+.yd{position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:10px}
+.mini svg{position:absolute;inset:-14%;width:128%;height:128%;overflow:visible;--shape:#dddcd7}
+.mini svg circle[fill=none]{display:none}
+.yd span{position:relative}
+.yd.today{color:#fff}.yd.today svg{--shape:#4a4a47}
 #panel{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
 .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .ph a{color:var(--fg);text-decoration:none;font-size:22px;padding:0 8px}
@@ -159,7 +163,9 @@ function listView(){
 function year(){
   const y=cursor.getFullYear();
   return '<div class="year">'+[...Array(12)].map((_,m)=>`<div class="mini" data-m="${m}"><h2>${m+1}月</h2><div class="grid">`+
-    cells(y,m).map(d=>d.getMonth()===m?shape(byDay[ymd(d)]):'<i></i>').join('')+'</div></div>').join('')+'</div>';
+    cells(y,m).map(d=>{if(d.getMonth()!==m)return '<i></i>';const k=ymd(d),l=byDay[k],t=k===ymd(new Date());
+      // 年檢視：數字疊在形狀上；沒事的日子只留數字（今天例外）
+      return `<div class="yd${t?' today':''}">${l||t?shape(l||[{a:false,s:0,e:36e5}]):''}<span>${d.getDate()}</span></div>`}).join('')+'</div></div>').join('')+'</div>';
 }
 function settings(){
   return `<div class="set"><label>Apps Script 網址（/exec 結尾）</label><input type="url" id="url" value="${esc(cfg.url)}">
